@@ -13,11 +13,11 @@ import (
 )
 
 type AlertmanagerWebhook struct {
-	Version  string  `json:"version"`
-	GroupKey string  `json:"groupKey"`
-	Alerts   []Alert `json:"alerts"`
-	GroupLabels      map[string]string `json:"groupLabels"`
-	CommonLabels     map[string]string `json:"commonLabels"`
+	Version           string            `json:"version"`
+	GroupKey          string            `json:"groupKey"`
+	Alerts            []Alert           `json:"alerts"`
+	GroupLabels       map[string]string `json:"groupLabels"`
+	CommonLabels      map[string]string `json:"commonLabels"`
 	CommonAnnotations map[string]string `json:"commonAnnotations"`
 }
 
