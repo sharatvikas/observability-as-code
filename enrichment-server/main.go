@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -135,7 +136,7 @@ Summary: %s
 	payload, _ := json.Marshal(map[string]string{"text": text})
 
 	resp, err := http.Post(webhookURL, "application/json",
-		newJSONReader(payload))
+		bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
@@ -145,22 +146,4 @@ Summary: %s
 		return fmt.Errorf("slack returned %d", resp.StatusCode)
 	}
 	return nil
-}
-
-func newJSONReader(data []byte) io.Reader {
-	return &bytesReader{data: data, pos: 0}
-}
-
-type bytesReader struct {
-	data []byte
-	pos  int
-}
-
-func (b *bytesReader) Read(p []byte) (n int, err error) {
-	if b.pos >= len(b.data) {
-		return 0, io.EOF
-	}
-	n = copy(p, b.data[b.pos:])
-	b.pos += n
-	return n, nil
 }

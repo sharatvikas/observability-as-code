@@ -22,6 +22,27 @@ This repo solves all of the above.
 
 ## What's Included
 
+### How the pieces fit
+
+```mermaid
+flowchart LR
+    subgraph Repo["This repo (reviewed in PRs, validated in CI)"]
+        J["dashboards/*.libsonnet"] -->|jsonnet| DJ["dashboards/json"]
+        RR["recording-rules/"]
+        AR["alerts/"]
+        AMC["alertmanager/"]
+        T["tests/rules (promtool)"]
+    end
+    DJ --> G["Grafana<br/>provisioning"]
+    RR & AR --> P["Prometheus"]
+    T -. unit-tests .-> AR
+    P -- firing alerts --> AM["Alertmanager"]
+    AMC --> AM
+    AM -->|severity routes| PD["PagerDuty / Slack"]
+    AM -->|webhook| E["enrichment-server"] --> C["Claude"] 
+    E --> SL["Slack, with AI summary"]
+```
+
 ### 1. Grafana Dashboards (`dashboards/`)
 
 Production-ready dashboard JSON in `dashboards/json/` (provisioned automatically — see [Deployment](#deployment)) plus Grafonnet sources in `dashboards/*.libsonnet`:
@@ -91,34 +112,32 @@ Pre-computed aggregations that make dashboards fast and burn-rate alerting cheap
 
 An Alertmanager webhook receiver (Go) that intercepts firing alerts and augments them with AI-generated context before posting to Slack:
 
+```mermaid
+sequenceDiagram
+    participant P as Prometheus
+    participant AM as Alertmanager
+    participant E as enrichment-server (Go)
+    participant C as Claude (Haiku)
+    participant S as Slack
+    P->>AM: alert fires (e.g. PodCrashLoopBackOff)
+    AM->>E: webhook POST /webhook (firing alerts)
+    E->>C: prompt from labels + annotations<br/>(alertname, severity, namespace, pod, summary, runbook)
+    C-->>E: 3-line summary · likely cause · next step
+    E->>S: enriched message + runbook / dashboard links
 ```
-Alert fires: PodCrashLoopBackOff (payments-api)
-         │
-         ▼
-┌────────────────────┐
-│  Enrichment Server │
-│  (Go webhook)      │
-│                    │
-│  1. Fetch pod logs │
-│  2. Fetch events   │
-│  3. Check recent   │
-│     deployments    │
-└────────┬───────────┘
-         │ Claude API
-         ▼
-Enriched Slack message:
-  ⚠ ALERT: PodCrashLoopBackOff
-  Service: payments-api | Namespace: production
-  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  AI Summary: Container exits with code 1 immediately after start.
-  Last 10 log lines show "connection refused" to payments-db-primary:5432.
-  Recent change: DB failover at 14:23 UTC — new primary endpoint not
-  yet reflected in app config. This is a configuration drift issue,
-  not an application bug.
 
-  Probable Fix: Restart pods after updating DB_HOST in ConfigMap.
-  Runbook: https://runbooks.your-org.com/k8s/db-failover
+Example of an enriched message:
+
+```text
+⚠ ALERT: PodCrashLoopBackOff
+Service: payments-api | Namespace: production
+AI Summary: Container exits with code 1 immediately after start; the alert
+annotations point at a connection refused to payments-db-primary:5432.
+Probable Fix: check DB_HOST after the recent failover, then restart the pods.
+Runbook: https://runbooks.your-org.com/k8s/db-failover
 ```
+
+The server enriches from what the alert carries. Pulling live pod logs, events and recent deployments into the prompt is on the roadmap.
 
 ---
 
@@ -255,6 +274,7 @@ observability-as-code/
 - [x] AI alert enrichment server
 - [x] Alertmanager routing as code (severity routing, inhibition, time intervals)
 - [x] AWS CloudWatch → Prometheus exporter rules
+- [ ] Enrichment: pull live pod logs, events and recent deployments into the prompt
 - [ ] Istio service mesh dashboards
 - [ ] Automated SLO report generation
 - [ ] Terraform module for Grafana provisioning
