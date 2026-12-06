@@ -1,0 +1,29 @@
+name: Enrichment Server
+
+on:
+  push:
+    branches: [main]
+    paths: ["enrichment-server/**", ".github/workflows/enrichment-server.yaml"]
+  pull_request:
+    paths: ["enrichment-server/**", ".github/workflows/enrichment-server.yaml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Go build & test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: enrichment-server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: enrichment-server/go.mod
+          cache-dependency-path: enrichment-server/go.sum
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Docker build
+        run: docker build -t enrichment-server:ci .
